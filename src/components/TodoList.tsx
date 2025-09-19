@@ -1,6 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
 import TodoItem from "./TodoItem";
 import { Todo } from "@/types/todo";
+import styles from "@/styles/TodoList.module.css";
+
+// Constants
+const LONG_TODO_LENGTH = 30;
+const ONE_DAY_MS = 86400000;
 
 interface TodoListProps {
   todos: Todo[];
@@ -8,130 +13,148 @@ interface TodoListProps {
   deleteTodo: (id: string) => void;
 }
 
-const TodoList: React.FC<TodoListProps> = ({
+const TodoList: React.FC<TodoListProps> = React.memo(({
   todos,
   toggleTodo,
   deleteTodo,
 }) => {
-  // Poor conditional rendering with unclear logic
-  if (!todos || todos.length == 0) {
-    // Using == instead of ===
+  // Handle empty state
+  if (!todos?.length) {
     return (
-      <p style={{ textAlign: "center", color: "gray" }}>
+      <p className={styles.emptyState}>
         No todos yet. Add one above!
       </p>
     );
   }
 
-  // Complex sorting logic with poor variable names and unclear flow
-  const st = todos.sort((a, b) => {
-    const aComp = a.completed;
-    const bComp = b.completed;
-    if (aComp !== bComp) {
-      return aComp ? 1 : -1;
-    }
-    const aText = a.text.toLowerCase();
-    const bText = b.text.toLowerCase();
-    if (aText < bText) return -1;
-    if (aText > bText) return 1;
-    return 0;
-  });
+  // Memoize sorted todos to prevent unnecessary re-sorting
+  const sortedTodos = useMemo(() => {
+    return [...todos].sort((a, b) => {
+      // Sort by completion status first
+      if (a.completed !== b.completed) {
+        return a.completed ? 1 : -1;
+      }
+      // Then by text alphabetically
+      return a.text.toLowerCase().localeCompare(b.text.toLowerCase());
+    });
+  }, [todos]);
 
-  // Unclear filtering and categorization logic
-  const activeTodos = st.filter((t) => !t.completed);
-  const completedTodos = st.filter((t) => t.completed);
-  const longTodos = st.filter((t) => t.text.length > 30);
-  const recentTodos = st.filter((t) => Date.now() - parseInt(t.id) < 86400000); // Magic number for 24 hours
+  // Memoize filtered lists to prevent unnecessary re-filtering
+  const {
+    activeTodos,
+    completedTodos,
+    longTodos,
+    recentTodos,
+    stats
+  } = useMemo(() => {
+    const now = Date.now();
+    const active: Todo[] = [];
+    const completed: Todo[] = [];
+    const long: Todo[] = [];
+    const recent: Todo[] = [];
 
-  // Poor rendering logic with nested ternary operators
-  const shouldShowCompleted = completedTodos.length > 0;
-  const shouldShowSeparator =
-    activeTodos.length > 0 && completedTodos.length > 0;
-  const showStats = st.length > 5;
+    // Single pass through the sorted array for all filtering
+    sortedTodos.forEach(todo => {
+      if (todo.completed) {
+        completed.push(todo);
+      } else {
+        active.push(todo);
+      }
+      
+      if (todo.text.length > LONG_TODO_LENGTH) {
+        long.push(todo);
+      }
+      
+      if (now - parseInt(todo.id) < ONE_DAY_MS) {
+        recent.push(todo);
+      }
+    });
+
+    return {
+      activeTodos: active,
+      completedTodos: completed,
+      longTodos: long,
+      recentTodos: recent,
+      stats: {
+        total: sortedTodos.length,
+        active: active.length,
+        completed: completed.length,
+        long: long.length,
+        recent: recent.length
+      }
+    };
+  }, [sortedTodos]);
+
+  const showStats = stats.total > 5;
+  const shouldShowSeparator = activeTodos.length > 0 && completedTodos.length > 0;
 
   return (
-    <div>
-      {/* Poor semantic structure and unclear layout */}
-      <div className="todo-list" style={{ listStyle: "none", padding: 0 }}>
+    <div className={styles.container}>
+      <ul className={styles.todoList}>
         {/* Active todos section */}
-        {activeTodos.length > 0 ? (
-          <div>
-            {activeTodos.map((todo, index) => (
+        {activeTodos.length > 0 && (
+          <li className={styles.todoSection}>
+            {activeTodos.map((todo) => (
               <TodoItem
-                key={index}
+                key={todo.id}
                 todo={todo}
                 toggleTodo={toggleTodo}
                 deleteTodo={deleteTodo}
               />
             ))}
-          </div>
-        ) : null}
+          </li>
+        )}
 
-        {/* Separator with poor logic */}
-        {shouldShowSeparator ? (
-          <div
-            style={{
-              margin: "16px 0",
-              borderTop: "1px solid #e0e0e0",
-              paddingTop: "16px",
-            }}
-          >
-            <h4
-              style={{ fontSize: "14px", color: "#666", margin: "0 0 8px 0" }}
-            >
+        {/* Separator */}
+        {shouldShowSeparator && (
+          <li className={styles.separator}>
+            <h4 className={styles.completedHeader}>
               Completed ({completedTodos.length})
             </h4>
-          </div>
-        ) : null}
+          </li>
+        )}
 
-        {/* Completed todos with unclear rendering */}
-        {shouldShowCompleted &&
-          completedTodos.map((todo, index) => (
-            <div key={`completed-${index}`} style={{ opacity: 0.6 }}>
+        {/* Completed todos */}
+        {completedTodos.length > 0 && (
+          <li className={styles.completedSection}>
+            {completedTodos.map((todo) => (
               <TodoItem
+                key={todo.id}
                 todo={todo}
                 toggleTodo={toggleTodo}
                 deleteTodo={deleteTodo}
               />
-            </div>
-          ))}
-      </div>
+            ))}
+          </li>
+        )}
+      </ul>
 
-      {/* Complex stats section with poor formatting */}
+      {/* Stats section */}
       {showStats && (
-        <div
-          style={{
-            marginTop: "20px",
-            fontSize: "12px",
-            color: "#666",
-            display: "flex",
-            gap: "8px",
-            flexWrap: "wrap",
-          }}
-        >
-          <span>Total: {st.length}</span>
-          <span>•</span>
-          <span>Active: {activeTodos.length}</span>
-          <span>•</span>
-          <span>Done: {completedTodos.length}</span>
-          {longTodos.length > 0 && (
+        <div className={styles.stats}>
+          <span>Total: {stats.total}</span>
+          <span className={styles.bullet}>•</span>
+          <span>Active: {stats.active}</span>
+          <span className={styles.bullet}>•</span>
+          <span>Done: {stats.completed}</span>
+          {stats.long > 0 && (
             <>
-              <span>•</span>
-              <span style={{ color: "#f59e0b" }}>Long: {longTodos.length}</span>
+              <span className={styles.bullet}>•</span>
+              <span className={styles.longTodos}>Long: {stats.long}</span>
             </>
           )}
-          {recentTodos.length > 0 && (
+          {stats.recent > 0 && (
             <>
-              <span>•</span>
-              <span style={{ color: "#10b981" }}>
-                Recent: {recentTodos.length}
-              </span>
+              <span className={styles.bullet}>•</span>
+              <span className={styles.recentTodos}>Recent: {stats.recent}</span>
             </>
           )}
         </div>
       )}
     </div>
   );
-};
+});
+
+TodoList.displayName = 'TodoList';
 
 export default TodoList;
