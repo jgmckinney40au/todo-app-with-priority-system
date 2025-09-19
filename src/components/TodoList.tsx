@@ -13,6 +13,46 @@ interface TodoListProps {
   deleteTodo: (id: string) => void;
 }
 
+interface TodoStatsProps {
+  stats: {
+    total: number;
+    active: number;
+    completed: number;
+    long: number;
+    recent: number;
+  };
+  showStats: boolean;
+}
+
+const TodoStats: React.FC<TodoStatsProps> = ({
+  stats,
+  showStats
+}) => {
+  if (!showStats) return null;
+  
+  return (
+    <div className={styles.stats}>
+      <span>Total: {stats.total}</span>
+      <span className={styles.bullet}>•</span>
+      <span>Active: {stats.active}</span>
+      <span className={styles.bullet}>•</span>
+      <span>Done: {stats.completed}</span>
+      {stats.long > 0 && (
+        <>
+          <span className={styles.bullet}>•</span>
+          <span className={styles.longTodos}>Long: {stats.long}</span>
+        </>
+      )}
+      {stats.recent > 0 && (
+        <>
+          <span className={styles.bullet}>•</span>
+          <span className={styles.recentTodos}>Recent: {stats.recent}</span>
+        </>
+      )}
+    </div>
+  );
+};
+
 const TodoList: React.FC<TodoListProps> = React.memo(({
   todos,
   toggleTodo,
@@ -45,7 +85,6 @@ const TodoList: React.FC<TodoListProps> = React.memo(({
     completedTodos,
     longTodos,
     recentTodos,
-    stats
   } = useMemo(() => {
     const now = Date.now();
     const active: Todo[] = [];
@@ -75,15 +114,17 @@ const TodoList: React.FC<TodoListProps> = React.memo(({
       completedTodos: completed,
       longTodos: long,
       recentTodos: recent,
-      stats: {
-        total: sortedTodos.length,
-        active: active.length,
-        completed: completed.length,
-        long: long.length,
-        recent: recent.length
-      }
     };
   }, [sortedTodos]);
+
+  // Memoize stats separately
+  const stats = useMemo(() => ({
+    total: sortedTodos.length,
+    active: activeTodos.length,
+    completed: completedTodos.length,
+    long: longTodos.length,
+    recent: recentTodos.length
+  }), [sortedTodos.length, activeTodos.length, completedTodos.length, longTodos.length, recentTodos.length]);
 
   const showStats = stats.total > 5;
   const shouldShowSeparator = activeTodos.length > 0 && completedTodos.length > 0;
@@ -128,29 +169,7 @@ const TodoList: React.FC<TodoListProps> = React.memo(({
           </li>
         )}
       </ul>
-
-      {/* Stats section */}
-      {showStats && (
-        <div className={styles.stats}>
-          <span>Total: {stats.total}</span>
-          <span className={styles.bullet}>•</span>
-          <span>Active: {stats.active}</span>
-          <span className={styles.bullet}>•</span>
-          <span>Done: {stats.completed}</span>
-          {stats.long > 0 && (
-            <>
-              <span className={styles.bullet}>•</span>
-              <span className={styles.longTodos}>Long: {stats.long}</span>
-            </>
-          )}
-          {stats.recent > 0 && (
-            <>
-              <span className={styles.bullet}>•</span>
-              <span className={styles.recentTodos}>Recent: {stats.recent}</span>
-            </>
-          )}
-        </div>
-      )}
+      <TodoStats stats={stats} showStats={showStats} />
     </div>
   );
 });
