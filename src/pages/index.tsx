@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import Head from "next/head";
 import TodoForm from "@/components/TodoForm";
 import TodoList from "@/components/TodoList";
@@ -6,45 +6,60 @@ import { Todo } from "@/types/todo";
 
 export default function Home() {
   const [todos, setTodos] = useState<Todo[]>([]);
-  const [count, setCount] = useState(0);
-  const [userInput, setUserInput] = useState("");
 
-  // Inefficient: runs on every render
+  // Fixed: useEffect with proper dependency array
   useEffect(() => {
-    setCount(todos.length);
-    console.log("Todos updated:", todos); // Poor practice: console.log in production
-  });
+    // Only log in development
+    if (process.env.NODE_ENV === 'development') {
+      console.log("Todos updated:", todos);
+    }
+  }, [todos]);
 
-  // Poor ID generation - potential collisions
-  const generateId = () => {
-    return Math.random().toString();
-  };
+  // Better ID generation - no collisions
+  const generateId = useCallback(() => {
+    return `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+  }, []);
 
-  const addTodo = (text: string) => {
-    // No validation
+  const addTodo = useCallback((text: string) => {
+    // Input validation
+    const trimmedText = text.trim();
+    if (!trimmedText) return;
+
+    if (trimmedText.length > 100) {
+      throw new Error("Todo text cannot exceed 100 characters");
+    }
+
     const newTodo: Todo = {
       id: generateId(),
-      text,
+      text: trimmedText,
       completed: false,
     };
-    setTodos([...todos, newTodo]);
-  };
+    setTodos(prevTodos => [...prevTodos, newTodo]);
+  }, [generateId]);
 
-  const toggleTodo = (id: string) => {
-    setTodos(
-      todos.map((todo) =>
+  const toggleTodo = useCallback((id: string) => {
+    setTodos(prevTodos =>
+      prevTodos.map((todo) =>
         todo.id === id ? { ...todo, completed: !todo.completed } : todo
       )
     );
-  };
+  }, []);
 
-  const deleteTodo = (id: string) => {
-    setTodos(todos.filter((todo) => todo.id !== id));
-  };
+  const deleteTodo = useCallback((id: string) => {
+    setTodos(prevTodos => prevTodos.filter((todo) => todo.id !== id));
+  }, []);
 
-  // Unnecessary computation on every render
-  const completedCount = todos.filter((todo) => todo.completed).length;
-  const pendingCount = todos.filter((todo) => !todo.completed).length;
+  // Memoized computations - only recalculate when todos change
+  const todoStats = useMemo(() => {
+    const completedCount = todos.filter((todo) => todo.completed).length;
+    const pendingCount = todos.length - completedCount;
+
+    return {
+      total: todos.length,
+      completed: completedCount,
+      pending: pendingCount
+    };
+  }, [todos]);
 
   return (
     <>
@@ -58,9 +73,9 @@ export default function Home() {
         <div className="container">
           <h1>Todo List</h1>
           <div className="stats">
-            <span>Total: {count}</span>
-            <span>Completed: {completedCount}</span>
-            <span>Pending: {pendingCount}</span>
+            <span>Total: {todoStats.total}</span>
+            <span>Completed: {todoStats.completed}</span>
+            <span>Pending: {todoStats.pending}</span>
           </div>
           <TodoForm addTodo={addTodo} />
           <TodoList
