@@ -23,31 +23,33 @@ const TodoList: React.FC<TodoListProps> = ({
     );
   }
 
-  // Complex sorting logic with poor variable names and unclear flow
-  const st = todos.sort((a, b) => {
-    const aComp = a.completed;
-    const bComp = b.completed;
-    if (aComp !== bComp) {
-      return aComp ? 1 : -1;
+  const MILLISECONDS_IN_24_HOURS = 24 * 60 * 60 * 1000;
+
+  // Sort todos: incomplete first, then alphabetically by text
+  const sortedTodos = todos.sort((a, b) => {
+    const aCompleted = a.completed;
+    const bCompleted = b.completed;
+    if (aCompleted !== bCompleted) {
+      return aCompleted ? 1 : -1;
     }
-    const aText = a.text.toLowerCase();
-    const bText = b.text.toLowerCase();
-    if (aText < bText) return -1;
-    if (aText > bText) return 1;
+    const aTextLower = a.text.toLowerCase();
+    const bTextLower = b.text.toLowerCase();
+    if (aTextLower < bTextLower) return -1;
+    if (aTextLower > bTextLower) return 1;
     return 0;
   });
 
   // Unclear filtering and categorization logic
-  const activeTodos = st.filter((t) => !t.completed);
-  const completedTodos = st.filter((t) => t.completed);
-  const longTodos = st.filter((t) => t.text.length > 30);
-  const recentTodos = st.filter((t) => Date.now() - parseInt(t.id) < 86400000); // Magic number for 24 hours
+  const activeTodos = sortedTodos.filter((t) => !t.completed);
+  const completedTodos = sortedTodos.filter((t) => t.completed);
+  const longTodos = sortedTodos.filter((t) => t.text.length > 30);
+  const recentTodos = sortedTodos.filter((t) => Date.now() - parseInt(t.id) < MILLISECONDS_IN_24_HOURS);
 
   // Poor rendering logic with nested ternary operators
   const shouldShowCompleted = completedTodos.length > 0;
   const shouldShowSeparator =
     activeTodos.length > 0 && completedTodos.length > 0;
-  const showStats = st.length > 5;
+  const showStats = sortedTodos.length > 5;
 
   return (
     <div>
@@ -109,7 +111,7 @@ const TodoList: React.FC<TodoListProps> = ({
             flexWrap: "wrap",
           }}
         >
-          <span>Total: {st.length}</span>
+          <span>Total: {sortedTodos.length}</span>
           <span>•</span>
           <span>Active: {activeTodos.length}</span>
           <span>•</span>
